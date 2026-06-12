@@ -8,6 +8,36 @@ import (
 	"github.com/teslashibe/discord-go/internal/transport"
 )
 
+// GetMe verifies the session is live and returns the authenticated user. It
+// is the liveness entry point for hosts: it lazily Connects when the client
+// isn't connected yet, then re-probes /users/@me. A host credential prober
+// (which adapts a GetMe(ctx) (..., error) method into a health check) uses
+// this to report connected/expired rather than mere credential presence.
+func (c *Client) GetMe(ctx context.Context) (*User, error) {
+	c.mu.RLock()
+	closed := c.closed
+	connected := c.connected
+	c.mu.RUnlock()
+	if closed {
+		return nil, ErrClosed
+	}
+	if !connected {
+		if err := c.Connect(ctx); err != nil {
+			return nil, err
+		}
+	}
+	var u User
+	if err := c.withDoer(func(d *transport.Doer) error {
+		return d.JSON(ctx, http.MethodGet, "/api/v9/users/@me", nil, &u, nil)
+	}); err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	c.selfUser = &u
+	c.mu.Unlock()
+	return &u, nil
+}
+
 // Status returns a snapshot of the client's auth/connection state.
 // Returns (StatusReport{...}, nil) even when not authorised — callers
 // inspect the booleans to decide what to do.
