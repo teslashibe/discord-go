@@ -2,6 +2,8 @@ module github.com/teslashibe/discord-go
 
 go 1.25.0
 
+toolchain go1.26.11
+
 require (
 	github.com/teslashibe/mcptool v0.1.1
 	go.uber.org/zap v1.27.0
